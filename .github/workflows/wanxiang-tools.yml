@@ -292,14 +292,15 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: 🔐 解码签名文件
+      - name: 🔐 解码签名文件（仅在配置了 keystore secret 时）
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > wanxiang-updater/app/release.jks
 
-      - name: 🔨 编译 Release 正式版 APK
+      - name: 🔨 编译 Release APK（有签名 secret 时自动签名）
         working-directory: ./wanxiang-updater
         env:
-          KEYSTORE_FILE: release.jks
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_BASE64 != '' && 'release.jks' || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
