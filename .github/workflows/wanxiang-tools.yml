@@ -292,15 +292,14 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: 🔐 解码签名文件（仅在配置了 keystore secret 时）
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: 🔐 解码签名文件
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > wanxiang-updater/app/release.jks
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > wanxiang-updater/app/release.jks || true
 
-      - name: 🔨 编译 Release APK（有签名 secret 时自动签名）
+      - name: 🔨 编译 Release APK
         working-directory: ./wanxiang-updater
         env:
-          KEYSTORE_FILE: ${{ secrets.KEYSTORE_BASE64 != '' && 'release.jks' || '' }}
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_PASSWORD != '' && 'release.jks' || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -310,7 +309,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: android-apk
-          path: wanxiang-updater/app/build/outputs/apk/release/app-release.apk
+          path: wanxiang-updater/app/build/outputs/apk/release/app-release*.apk
 
   # =================================================
   # 6. 统一发布到 GitHub Release (覆盖 tool 标签)
@@ -342,7 +341,12 @@ jobs:
           rm -f *-debug-*.pkg.tar.zst
           ANDROID_VER=$(grep -E 'versionName\s*=\s*"[^"]+"' ../wanxiang-updater/app/build.gradle.kts | awk -F'"' '{print $2}')
           echo "提取到安卓版本号: $ANDROID_VER"
-          mv app-release.apk Wanxiang-Updater-Android-v${ANDROID_VER}.apk || true
+          # 兼容有签名(app-release.apk)与无签名(app-release-unsigned.apk)两种产物
+          if [ -f app-release.apk ]; then
+            mv app-release.apk Wanxiang-Updater-Android-v${ANDROID_VER}.apk
+          elif [ -f app-release-unsigned.apk ]; then
+            mv app-release-unsigned.apk Wanxiang-Updater-Android-v${ANDROID_VER}-unsigned.apk
+          fi
           ls -R
 
       - name: Delete old Release and Tag
